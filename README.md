@@ -17,9 +17,34 @@ python preprocessing.py
 ```
 
 ## Stage 1 : Training VAE
+### MNIST
 ```
-python train_autoencoderKL.py
+# Euclidean VAE
+python train_autoencoderKL.py --device_num 0 --dataset_name mnist --n_epochs 100 --batch_size 64 --if_euclidean True --ldim 3
 ```
+```
+# Hyperbolic VAE
+python train_autoencoderKL.py --device_num 0 --dataset_name mnist --n_epochs 100 --batch_size 64 --if_euclidean False --c -1.5 --ldim 3
+```
+### Cifar10
+```
+# Euclidean VAE
+python train_autoencoderKL.py --device_num 0 --dataset_name cifar --epochs 500 --batch_size 64 --if_euclidean True --ldim 4
+```
+```
+# Hyperbolic VAE
+python train_autoencoderKL.py --device_num 0 --dataset_name cifar --epochs 500 --batch_size 64 --if_euclidean False --c -1.5 --ldim 4
+```
+### CUB
+```
+# Euclidean VAE
+python train_autoencoderKL.py --device_num 0 --dataset_name cifar --epochs 500 --batch_size 64 --if_euclidean True --ldim 4
+```
+```
+# Hyperbolic VAE
+python train_autoencoderKL.py --device_num 0 --dataset_name cifar --epochs 500 --batch_size 64 --if_euclidean False --c -1.5 --ldim 4
+```
+
 
 ## Stage 2 : Training Latent Diffusion Models
 ```

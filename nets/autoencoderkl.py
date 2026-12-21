@@ -921,7 +921,7 @@ def get_prior(latent_dim, c=-1.0, device='cpu'):
     # mnist 7
     # cifar 8
     # CUB 16
-    width_height = 16
+    width_height = 7
     
     mean = torch.zeros(
         [1, latent_dim*2,width_height,width_height], 
