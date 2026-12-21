@@ -646,6 +646,7 @@ class AutoencoderKL(nn.Module):
         super().__init__()
         self.if_euclidean = if_euclidean
         self.c = c
+        self.dataset_name = dataset_name
         # All number of channels should be multiple of num_groups
         if any((out_channel % norm_num_groups) != 0 for out_channel in num_channels):
             raise ValueError("AutoencoderKL expects all num_channels being multiple of norm_num_groups")
