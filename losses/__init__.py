@@ -1,0 +1,2 @@
+from .adversarial_loss import PatchAdversarialLoss
+from .perceptual import PerceptualLoss
