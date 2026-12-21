@@ -26,43 +26,6 @@ import cv2
 from torchvision import datasets
 import torchvision.transforms as transforms
 
-
-class Dataset(data.Dataset):
-        def __init__(self,data_dir='./data/CUB', split='train') -> None:
-            super().__init__()
-
-            self.split = split
-            self.data_dir = data_dir
-            # self.transform = ToTensor()
-            self.transform = transforms.Compose([
-                                    transforms.ToTensor(), # 이미지를 텐서로 변환
-                                    # transforms.Normalize((0.5,), (0.5))
-                                ])
-
-            # self.vae_encoder = torch.load(f'logs/{path_vae_encoder}/model.pt', weights_only=False)
-            
-            self.data = []
-            for img_idx, img_dir in enumerate(glob.glob(f'{self.data_dir}/{split}/*.png')):
-                img_data = cv2.imread(img_dir)
-                img_data = cv2.cvtColor(img_data, cv2.COLOR_BGR2RGB)
-
-                self.data.append(img_data)
-
-            self.features = None
-
-        def __len__(self):
-            return len(self.data)
-
-        def __getitem__(self, idx):
-            x = self.data[idx]
-            x = self.transform(x)
-            # x = (x - 0.5) * 2
-            return x
-            
-def inverse_transform(x):
-    return x/2+0.5
-    # return x
-
 def get_dataloader(root_dir='./data',dataset_name='mnist',batch_size=256):
     batch_size = 256
 
@@ -72,6 +35,37 @@ def get_dataloader(root_dir='./data',dataset_name='mnist',batch_size=256):
     ])
 
     if dataset_name=='CUB':
+        class Dataset(data.Dataset):
+            def __init__(self,data_dir='./data/CUB', split='train') -> None:
+                super().__init__()
+
+                self.split = split
+                self.data_dir = data_dir
+                # self.transform = ToTensor()
+                self.transform = transforms.Compose([
+                                        transforms.ToTensor(), # 이미지를 텐서로 변환
+                                        # transforms.Normalize((0.5,), (0.5))
+                                    ])
+
+                # self.vae_encoder = torch.load(f'logs/{path_vae_encoder}/model.pt', weights_only=False)
+                
+                self.data = []
+                for img_idx, img_dir in enumerate(glob.glob(f'{self.data_dir}/{split}/*.png')):
+                    img_data = cv2.imread(img_dir)
+                    img_data = cv2.cvtColor(img_data, cv2.COLOR_BGR2RGB)
+
+                    self.data.append(img_data)
+
+                self.features = None
+
+            def __len__(self):
+                return len(self.data)
+
+            def __getitem__(self, idx):
+                x = self.data[idx]
+                x = self.transform(x)
+                # x = (x - 0.5) * 2
+                return x
         train_ds = Dataset(data_dir=f'{root_dir}/CUB',split='train')
         val_ds = Dataset(data_dir=f'{root_dir}/CUB',split='valid')
         train_loader = torch.utils.data.DataLoader(train_ds, batch_size=batch_size, shuffle=True, num_workers=4)

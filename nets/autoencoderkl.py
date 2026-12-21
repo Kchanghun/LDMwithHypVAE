@@ -641,6 +641,7 @@ class AutoencoderKL(nn.Module):
         use_convtranspose: bool = False,
         if_euclidean: bool = True,
         c: float = -1.0,
+        dataset_name: str='mnist',
     ) -> None:
         super().__init__()
         self.if_euclidean = if_euclidean
@@ -771,7 +772,7 @@ class AutoencoderKL(nn.Module):
             z_vae = z_mu + eps * z_sigma
             
         else:
-            target_dist = get_prior(self.latent_channels,self.c,z_mu.device)
+            target_dist = get_prior(self.latent_channels,self.c,z_mu.device,self.dataset_name)
             variational = Distribution(z_mu, torch.log(z_sigma)*2,self.c)
             z_vae = variational.rsample(1)[0]
             
@@ -917,11 +918,16 @@ def gamma_kl_div(a1, logb1, a2, logb2):
     kl = kl - (1 - (logb2 - logb1).exp()) * a1
     return kl
 
-def get_prior(latent_dim, c=-1.0, device='cpu'):
+def get_prior(latent_dim, c=-1.0, device='cpu',dataset_name='mnist'):
     # mnist 7
     # cifar 8
     # CUB 16
-    width_height = 7
+    if dataset_name=='mnist':
+        width_height = 7
+    elif dataset_name=='cifar':
+        width_height = 8
+    elif dataset_name=='CUB':
+        width_height = 16
     
     mean = torch.zeros(
         [1, latent_dim*2,width_height,width_height], 

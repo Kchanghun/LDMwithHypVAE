@@ -29,20 +29,20 @@ python train_autoencoderKL.py --device_num 0 --dataset_name mnist --n_epochs 100
 ### Cifar10
 ```
 # Euclidean VAE
-python train_autoencoderKL.py --device_num 0 --dataset_name cifar --epochs 500 --batch_size 64 --if_euclidean True --ldim 4
+python train_autoencoderKL.py --device_num 0 --dataset_name cifar --n_epochs 500 --batch_size 64 --if_euclidean True --ldim 4
 ```
 ```
 # Hyperbolic VAE
-python train_autoencoderKL.py --device_num 0 --dataset_name cifar --epochs 500 --batch_size 64 --if_euclidean False --c -1.5 --ldim 4
+python train_autoencoderKL.py --device_num 0 --dataset_name cifar --n_epochs 500 --batch_size 64 --if_euclidean False --c -1.5 --ldim 4
 ```
 ### CUB
 ```
 # Euclidean VAE
-python train_autoencoderKL.py --device_num 0 --dataset_name cifar --epochs 500 --batch_size 64 --if_euclidean True --ldim 4
+python train_autoencoderKL.py --device_num 0 --dataset_name CUB --n_epochs 500 --batch_size 64 --if_euclidean True --ldim 4
 ```
 ```
 # Hyperbolic VAE
-python train_autoencoderKL.py --device_num 0 --dataset_name cifar --epochs 500 --batch_size 64 --if_euclidean False --c -1.5 --ldim 4
+python train_autoencoderKL.py --device_num 0 --dataset_name CUB --n_epochs 500 --batch_size 64 --if_euclidean False --c -1.5 --ldim 4
 ```
 
 

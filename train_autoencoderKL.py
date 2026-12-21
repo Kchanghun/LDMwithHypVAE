@@ -110,8 +110,7 @@ def main(args: argparse.Namespace) -> None:
     # directory = os.environ.get("MONAI_DATA_DIRECTORY")
     directory = f"./data"
     root_dir = tempfile.mkdtemp() if directory is None else directory
-    print(root_dir)
-
+    
     # ## Prepare training set data loader
     #
     # Here we will download the MEDNIST dataset and prepare the training set data loader. The MEDNIST dataset contains images of different body parts, including the hand, chest, and abdomen, in grayscale format. For this tutorial, we will use only the `Hand` class. We include data augmentation performed by the `RandAffine` transformation in the data transformations.
@@ -233,7 +232,8 @@ def main(args: argparse.Namespace) -> None:
         with_encoder_nonlocal_attn=False,
         with_decoder_nonlocal_attn=False,
         if_euclidean=if_euclidean,
-        c=c
+        c=c,
+        dataset_name=dataset_name,
     )
 
     if autoencoderkl.if_euclidean:
@@ -268,7 +268,7 @@ def main(args: argparse.Namespace) -> None:
 
     # 
     kl_weight = 1e-5
-    val_interval = 10
+    val_interval = 100
     autoencoder_warm_up_n_epochs = 10
 
     epoch_recon_losses = []
