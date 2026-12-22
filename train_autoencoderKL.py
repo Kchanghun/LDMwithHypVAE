@@ -358,12 +358,12 @@ def main(args: argparse.Namespace) -> None:
             val_loss = 0
             with torch.no_grad():
                 for val_step, batch in enumerate(val_loader, start=1):
-                    if dataset_name=='cifar' or dataset_name=='mnist':
-                        images = batch[0].to(device)
+                    if dataset_name=='mednist':
+                        images = batch["image"].to(device)
                     elif dataset_name=='CUB':
                         images = batch.to(device)
                     else:
-                        images = batch["image"].to(device)
+                        images = batch[0].to(device)
 
                     with autocast(enabled=True):
                         reconstruction, z_mu, z_sigma, _ = autoencoderkl(images)
