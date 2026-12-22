@@ -65,6 +65,7 @@ from tqdm import tqdm
 from inferers import LatentDiffusionInferer
 from nets import AutoencoderKL, DiffusionModelUNet
 from schedulers import DDPMScheduler, DDIMScheduler, PNDMScheduler
+from utils.dataloader import get_dataloader
 
 
 from torch.utils import data
@@ -164,75 +165,8 @@ def main(args: argparse.Namespace) -> None:
     # ## Prepare training set data loader
     #
     # Here we will download the MEDNIST dataset and prepare the training set data loader. The MEDNIST dataset contains images of different body parts, including the hand, chest, and abdomen, in grayscale format. For this tutorial, we will use only the `Hand` class. We include data augmentation performed by the `RandAffine` transformation in the data transformations.
-    class Dataset(data.Dataset):
-        def __init__(self,data_dir='./data/CUB', split='train') -> None:
-            super().__init__()
-
-            self.split = split
-            self.data_dir = data_dir
-            self.transform = transforms.Compose([
-                                    transforms.ToTensor(), # 이미지를 텐서로 변환
-                                    # transforms.Normalize((0.5,), (0.5)) # (평균, 표준편차)로 정규화
-                                ])
-
-            # self.vae_encoder = torch.load(f'logs/{path_vae_encoder}/model.pt', weights_only=False)
-            
-            self.data = []
-            for img_idx, img_dir in enumerate(glob.glob(f'{self.data_dir}/{split}/*.png')):
-                img_data = cv2.imread(img_dir)
-                img_data = cv2.cvtColor(img_data, cv2.COLOR_BGR2RGB)
-
-                self.data.append(img_data)
-
-            self.features = None
-
-        def __len__(self):
-            return len(self.data)
-
-        def __getitem__(self, idx):
-            x = self.data[idx]
-            x = self.transform(x)
-            # x = (x - 0.5) * 2
-            return x
-            
-    def inverse_transform(x):
-        # return x/2+0.5
-        return x
-
-    batch_size = 256
-
-    transform = transforms.Compose([
-        transforms.ToTensor(), # 이미지를 텐서로 변환
-        transforms.Normalize((0.5,), (0.5)) # (평균, 표준편차)로 정규화
-    ])
-
-
-    if dataset_name=='CUB':
-        train_ds = Dataset(data_dir=f'{root_dir}/CUB',split='train')
-        val_ds = Dataset(data_dir=f'{root_dir}/CUB',split='valid')
-        train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True, num_workers=4)
-        val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False, num_workers=4)
-    else:
-        if dataset_name=='mnist':
-            full_train_dataset = datasets.MNIST(root=f"{root_dir}/mnist", train=True, transform=transform, download=True)
-            test_data = datasets.MNIST(root=f"{root_dir}/mnist", train=False, transform=transform, download=True)
-        elif dataset_name=='fasion_mnist':
-            full_train_dataset = datasets.FashionMNIST(root=f"{root_dir}/fashion_mnist", train=True, transform=transform, download=True)
-            test_data = datasets.FashionMNIST(root=f"{root_dir}/fasion_mnist", train=False, transform=transform, download=True)
-        elif dataset_name=='cifar':
-            full_train_dataset = datasets.CIFAR10(root=f"{root_dir}/cifar", train=True, transform=transform, download=True)
-            test_data = datasets.CIFAR10(root=f"{root_dir}/cifar", train=False, transform=transform, download=True)
-
-        num_train = len(full_train_dataset)
-        indices = torch.randperm(num_train, generator=torch.Generator().manual_seed(42)).tolist()
-        split = int(0.9 * num_train)
-
-        train_subset = Subset(full_train_dataset, indices[:split])
-        val_subset = Subset(full_train_dataset, indices[split:])
-
-        train_loader = torch.utils.data.DataLoader(train_subset, batch_size=batch_size, shuffle=True)
-        val_loader =  torch.utils.data.DataLoader(val_subset, batch_size=batch_size, shuffle=True)
-
+    
+    train_ds, val_ds, train_loader, val_loader = get_dataloader(root_dir,dataset_name,batch_size)
 
     
     if args.if_euclidean==False:
@@ -333,7 +267,7 @@ def main(args: argparse.Namespace) -> None:
     optimizer = torch.optim.AdamW(unet.parameters(), lr=2e-4)
 
     unet = unet.to(device)
-    val_interval = 1
+    val_interval = 50
     epoch_losses = []
     val_losses = []
     scaler = GradScaler()
@@ -346,7 +280,9 @@ def main(args: argparse.Namespace) -> None:
         progress_bar.set_description(f"Epoch {epoch}")
         for step, batch in progress_bar:
             optimizer.zero_grad(set_to_none=True)
-            if dataset_name=='CUB':
+            if dataset_name=='mednist':
+                images = batch["image"].to(device)
+            elif dataset_name=='CUB':
                 images = batch.to(device)
             else:
                 images = batch[0].to(device)
@@ -405,38 +341,30 @@ def main(args: argparse.Namespace) -> None:
             val_loss = 0
             with torch.no_grad():
                 for val_step, batch in enumerate(val_loader, start=1):
-                    if dataset_name=='cifar':
-                        images = batch[0].to(device)
-                        class_labels = batch[1].to(device)
-                        with autocast(enabled=True):
-                            z_mu, z_sigma = autoencoderkl.encode(images)
-                            z, _ = autoencoderkl.sampling(z_mu, z_sigma)
-                            noise = torch.randn_like(z).to(device)
-                            timesteps = torch.randint(0, inferer.scheduler.num_train_timesteps, (z.shape[0],), device=z.device).long()
-                            noise_pred = inferer(
-                                inputs=images, diffusion_model=unet, noise=noise, timesteps=timesteps, autoencoder_model=autoencoderkl,
-                                class_labels=class_labels
-                            )
+                    if dataset_name=='mednist':
+                        images = batch["image"].to(device)
                     elif dataset_name=='CUB':
                         images = batch.to(device)
-                        with autocast(enabled=True):
-                            # reparam
-                            # z_mu, z_sigma = autoencoderkl.encode(images)
-                            # z, _ = autoencoderkl.sampling(z_mu, z_sigma)
-                            
-                            # only mu
-                            # z, _ = autoencoderkl.encode(images)
-                            
-                            # PGM
-                            z_mu, z_sigma = autoencoderkl.encode(images.to(device))
-                            z = torch.concat([z_mu,z_sigma],dim=1)
-                            
-                            noise = torch.randn_like(z).to(device)
-                            timesteps = torch.randint(0, inferer.scheduler.num_train_timesteps, (z.shape[0],), device=z.device).long()
-                            noise_pred = inferer(
-                                inputs=images, diffusion_model=unet, noise=noise, timesteps=timesteps, autoencoder_model=autoencoderkl,
-                                # class_labels=class_labels
-                            )
+                    else:
+                        images = batch[0].to(device)
+                    with autocast(enabled=True):
+                        # reparam
+                        # z_mu, z_sigma = autoencoderkl.encode(images)
+                        # z, _ = autoencoderkl.sampling(z_mu, z_sigma)
+                        
+                        # only mu
+                        # z, _ = autoencoderkl.encode(images)
+                        
+                        # PGM
+                        z_mu, z_sigma = autoencoderkl.encode(images)
+                        z = torch.concat([z_mu,z_sigma],dim=1)
+                        
+                        noise = torch.randn_like(z).to(device)
+                        timesteps = torch.randint(0, inferer.scheduler.num_train_timesteps, (z.shape[0],), device=z.device).long()
+                        noise_pred = inferer(
+                            inputs=images, diffusion_model=unet, noise=noise, timesteps=timesteps, autoencoder_model=autoencoderkl,
+                            # class_labels=class_labels
+                        )
                     
                     loss = F.mse_loss(noise_pred.float(), noise.float())
 
@@ -445,7 +373,7 @@ def main(args: argparse.Namespace) -> None:
             
             # if val_loss<best_val:
             #     best_val=val_loss
-            torch.save(unet, f'ckpt/{model_name}_ldim{atgs.ldim}_DPM_{epoch}.pt')
+            torch.save(unet, f'ckpt/{model_name}_ldim{args.ldim}_DPM_{epoch}.pt')
                     
             val_losses.append(val_loss)
             print(f"Epoch {epoch} val loss: {val_loss:.4f}")
