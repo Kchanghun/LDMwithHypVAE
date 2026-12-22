@@ -10,6 +10,7 @@ from torch.cuda.amp import GradScaler, autocast
 from tqdm import tqdm
 
 from monai.utils import set_determinism
+from monai.apps import MedNISTDataset
 
 from inferers import LatentDiffusionInferer
 from losses import PatchAdversarialLoss, PerceptualLoss
@@ -29,8 +30,11 @@ import torchvision.transforms as transforms
 def get_dataloader(root_dir='./data',dataset_name='mnist',batch_size=256):
     transform = transforms.Compose([
         transforms.ToTensor(), # 이미지를 텐서로 변환
-        transforms.Pad(padding=2 if 'mnist' in dataset_name else 0, fill=0, padding_mode="constant"),
-        transforms.Normalize((0.5,), (0.5)) # (평균, 표준편차)로 정규화
+        # transforms.Pad(padding=2 if 'mnist' in dataset_name else 0, fill=0.001, padding_mode="constant"),
+        # transforms.Resize(32),
+        transforms.Normalize((0.5,), (0.5))
+        # transforms.Normalize((0.2860,), (0.3530,))
+        
     ])
 
     if dataset_name=='CUB':

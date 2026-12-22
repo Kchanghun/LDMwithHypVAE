@@ -10,6 +10,7 @@ from torch.cuda.amp import GradScaler, autocast
 from tqdm import tqdm
 
 from monai.utils import set_determinism
+from monai.apps import MedNISTDataset
 
 from inferers import LatentDiffusionInferer
 from losses import PatchAdversarialLoss, PerceptualLoss
@@ -147,7 +148,7 @@ def main(args: argparse.Namespace) -> None:
             return x
             
     def inverse_transform(x):
-        if dataset_name=='CUB':
+        if dataset_name=='CUB' or dataset_name=='mednist':
             return x
         else:
             return x/2+0.5
@@ -155,7 +156,6 @@ def main(args: argparse.Namespace) -> None:
     
     transform = transforms.Compose([
         transforms.ToTensor(), # 이미지를 텐서로 변환
-        transforms.Pad(padding=2 if 'mnist' in dataset_name else 0, fill=0, padding_mode="constant"),
         transforms.Normalize((0.5,), (0.5)) # (평균, 표준편차)로 정규화
     ])
 
@@ -168,7 +168,7 @@ def main(args: argparse.Namespace) -> None:
         if dataset_name=='mednist':
             from monai.data import DataLoader, Dataset
             from monai import transforms as monai_transforms
-            train_data = MedNISTDataset(root_dir=root_dir, section="training", download=False, seed=0)
+            train_data = MedNISTDataset(root_dir=root_dir, section="training", download=True, seed=0)
             train_datalist = [{"image": item["image"]} for item in train_data.data if item["class_name"] == "Hand"]
             image_size = 64
             train_transforms = monai_transforms.Compose(
@@ -190,7 +190,7 @@ def main(args: argparse.Namespace) -> None:
             train_ds = Dataset(data=train_datalist, transform=train_transforms)
             train_loader = DataLoader(train_ds, batch_size=64, shuffle=True, num_workers=4, persistent_workers=True)
             
-            val_data = MedNISTDataset(root_dir=root_dir, section="validation", download=False, seed=0)
+            val_data = MedNISTDataset(root_dir=root_dir, section="validation", download=True, seed=0)
             val_datalist = [{"image": item["image"]} for item in val_data.data if item["class_name"] == "Hand"]
             val_transforms = monai_transforms.Compose(
                 [

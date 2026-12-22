@@ -35,14 +35,23 @@ python train_autoencoderKL.py --device_num 0 --dataset_name fasion_mnist --n_epo
 # Hyperbolic VAE
 python train_autoencoderKL.py --device_num 0 --dataset_name fasion_mnist --n_epochs 100 --batch_size 64 --if_euclidean False --c -1.5 --ldim 3
 ```
-### Cifar10
+### Mednist
 ```
 # Euclidean VAE
-python train_autoencoderKL.py --device_num 0 --dataset_name cifar --n_epochs 250 --batch_size 64 --if_euclidean True --ldim 4
+python train_autoencoderKL.py --device_num 0 --dataset_name mednist --n_epochs 100 --batch_size 64 --if_euclidean True --ldim 3
 ```
 ```
 # Hyperbolic VAE
-python train_autoencoderKL.py --device_num 0 --dataset_name cifar --n_epochs 250 --batch_size 64 --if_euclidean False --c -1.5 --ldim 4
+python train_autoencoderKL.py --device_num 0 --dataset_name mednist --n_epochs 100 --batch_size 64 --if_euclidean False --c -1.5 --ldim 3
+```
+### Cifar10
+```
+# Euclidean VAE
+python train_autoencoderKL.py --device_num 0 --dataset_name cifar --n_epochs 250 --batch_size 64 --if_euclidean True --ldim 8
+```
+```
+# Hyperbolic VAE
+python train_autoencoderKL.py --device_num 0 --dataset_name cifar --n_epochs 250 --batch_size 64 --if_euclidean False --c -1.5 --ldim 8
 ```
 ### CUB
 ```
@@ -56,6 +65,23 @@ python train_autoencoderKL.py --device_num 0 --dataset_name CUB --n_epochs 500 -
 
 
 ## Stage 2 : Training Latent Diffusion Models
+### Mednist
+gray scale image will take 1~2 hours
 ```
-python train_latentdiffusionmodels.py --device_num 1 --dataset_name fasion_mnist --n_epochs 500 --batch_size 256 --if_euclidean True --ldim 3
+# Latent of Euclidean VAE
+python train_latentdiffusionmodels.py --device_num 0 --dataset_name mednist --n_epochs 250 --batch_size 128 --if_euclidean True --ldim 3
+```
+```
+# Latent of Hyperbolic VAE
+python train_latentdiffusionmodels.py --device_num 0 --dataset_name mednist --n_epochs 250 --batch_size 128 --if_euclidean False --c -1.5 --ldim 3
+```
+### CUB
+color image will take few days
+```
+# Latent of Euclidean VAE
+python train_latentdiffusionmodels.py --device_num 0 --dataset_name CUB --n_epochs 50000 --batch_size 128 --if_euclidean True --ldim 8
+```
+```
+# Latent of Hyperbolic VAE
+python train_latentdiffusionmodels.py --device_num 0 --dataset_name CUB --n_epochs 50000 --batch_size 128 --if_euclidean False --c -1.5 --ldim 8
 ```
