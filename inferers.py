@@ -71,11 +71,7 @@ class DiffusionInferer(Inferer):
         if mode == "concat":
             noisy_image = torch.cat([noisy_image, condition], dim=1)
             condition = None
-        diffusion_model = (
-            partial(diffusion_model, seg=seg)
-            if isinstance(diffusion_model, SPADEDiffusionModelUNet)
-            else diffusion_model
-        )
+        
         prediction = diffusion_model(x=noisy_image, timesteps=timesteps, context=condition, class_labels=class_labels)
 
         return prediction
@@ -344,9 +340,11 @@ class LatentDiffusionInferer(DiffusionInferer):
         scale_factor: float = 1.0,
         ldm_latent_shape: list | None = None,
         autoencoder_latent_shape: list | None = None,
+        geometry_type: str = 'PGM',
     ) -> None:
         super().__init__(scheduler=scheduler)
         self.scale_factor = scale_factor
+        self.geometry_type = geometry_type
         if (ldm_latent_shape is None) ^ (autoencoder_latent_shape is None):
             raise ValueError("If ldm_latent_shape is None, autoencoder_latent_shape must be None" "and vice versa.")
         self.ldm_latent_shape = ldm_latent_shape
@@ -384,18 +382,13 @@ class LatentDiffusionInferer(DiffusionInferer):
             are quantized or not.
         """
         with torch.no_grad():
-            autoencode = autoencoder_model.encode_stage_2_inputs
-            if isinstance(autoencoder_model, VQVAE):
-                autoencode = partial(autoencoder_model.encode_stage_2_inputs, quantized=quantized)
-            latent = autoencode(inputs) * self.scale_factor
-
-        if self.ldm_latent_shape is not None:
-            latent = torch.stack([self.ldm_resizer(i) for i in decollate_batch(latent)], 0)
+            # autoencode = autoencoder_model.encode_stage_2_inputs
+            # latent = autoencode(inputs) * self.scale_factor
+            
+            z_mu, z_sigma = autoencoder_model.encode(inputs)
+            latent = torch.concat([z_mu,torch.log(z_sigma)*2],dim=1) * self.scale_factor
 
         call = super().__call__
-        if isinstance(diffusion_model, SPADEDiffusionModelUNet):
-            call = partial(super().__call__, seg=seg)
-
         prediction = call(
             inputs=latent,
             diffusion_model=diffusion_model,
@@ -437,20 +430,8 @@ class LatentDiffusionInferer(DiffusionInferer):
              is instance of SPADEAutoencoderKL, segmentation must be provided.
         """
         
-        if (
-            isinstance(autoencoder_model, SPADEAutoencoderKL)
-            and isinstance(diffusion_model, SPADEDiffusionModelUNet)
-            and autoencoder_model.decoder.label_nc != diffusion_model.label_nc
-        ):
-            raise ValueError(
-                "If both autoencoder_model and diffusion_model implement SPADE, the number of semantic"
-                "labels for each must be compatible. "
-            )
 
         sample = super().sample
-        if isinstance(diffusion_model, SPADEDiffusionModelUNet):
-            sample = partial(super().sample, seg=seg)
-
         outputs = sample(
             input_noise=input_noise,
             diffusion_model=diffusion_model,
@@ -468,19 +449,30 @@ class LatentDiffusionInferer(DiffusionInferer):
         else:
             latent = outputs
 
-        if self.autoencoder_latent_shape is not None:
-            latent = torch.stack([self.autoencoder_resizer(i) for i in decollate_batch(latent)], 0)
-            if save_intermediates:
-                latent_intermediates = [
-                    torch.stack([self.autoencoder_resizer(i) for i in decollate_batch(l)], 0)
-                    for l in latent_intermediates
-                ]
+        
 
         decode = autoencoder_model.decode_stage_2_outputs
-        if isinstance(autoencoder_model, SPADEAutoencoderKL):
-            decode = partial(autoencoder_model.decode_stage_2_outputs, seg=seg)
-        image = decode(latent / self.scale_factor)
-
+        
+        if self.geometry_type=='PGM':
+            z_mu, z_log_var = torch.split(
+                latent / self.scale_factor,
+                [latent.shape[1]//3*2,latent.shape[1]//3],
+                dim=1
+            )
+            # print(z_mu.min())
+            # print(z_sigma.min())
+            latent, _ = autoencoder_model.sampling(z_mu,(z_log_var*0.5).exp())
+            # print(latent.shape)
+            image = decode(latent)
+        else:
+            z_mu, z_log_var = torch.split(
+                latent / self.scale_factor,
+                [latent.shape[1]//2,latent.shape[1]//2],
+                dim=1
+            )
+            latent, _ = autoencoder_model.sampling(z_mu,(z_log_var*0.5).exp())
+            image = decode(latent / self.scale_factor)
+        
         if save_intermediates:
             intermediates = []
             for latent_intermediate in latent_intermediates:

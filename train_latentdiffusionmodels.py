@@ -109,6 +109,18 @@ def parse_args() -> argparse.Namespace:
         help="Dataset identifier or path to load.",
     )
     parser.add_argument(
+        "--n_epochs",
+        type=int,
+        default=200,
+        help="The number of training",
+    )
+    parser.add_argument(
+        "--batch_size",
+        type=int,
+        default=64,
+        help="train/validation batch size",
+    )
+    parser.add_argument(
         "--if_euclidean",
         type=str_to_bool,
         default=False,
@@ -134,6 +146,7 @@ def main(args: argparse.Namespace) -> None:
     dataset_name = args.dataset_name
     if_euclidean = args.if_euclidean
     c = args.c
+    batch_size = args.batch_size
     
     device = torch.device(f"cuda:{device_num}")
     # ### Set deterministic training for reproducibility
@@ -203,6 +216,9 @@ def main(args: argparse.Namespace) -> None:
         if dataset_name=='mnist':
             full_train_dataset = datasets.MNIST(root=f"{root_dir}/mnist", train=True, transform=transform, download=True)
             test_data = datasets.MNIST(root=f"{root_dir}/mnist", train=False, transform=transform, download=True)
+        elif dataset_name=='fasion_mnist':
+            full_train_dataset = datasets.FashionMNIST(root=f"{root_dir}/fashion_mnist", train=True, transform=transform, download=True)
+            test_data = datasets.FashionMNIST(root=f"{root_dir}/fasion_mnist", train=False, transform=transform, download=True)
         elif dataset_name=='cifar':
             full_train_dataset = datasets.CIFAR10(root=f"{root_dir}/cifar", train=True, transform=transform, download=True)
             test_data = datasets.CIFAR10(root=f"{root_dir}/cifar", train=False, transform=transform, download=True)
@@ -220,16 +236,15 @@ def main(args: argparse.Namespace) -> None:
 
     
     if args.if_euclidean==False:
-        model_name = f"ldm_PGMNormal{c}_{dataset_name}"
+        model_name = f"ldm_PGMNormal{abs(c)}_{dataset_name}"
     else:
         model_name = f"ldm_EucNormal_{dataset_name}"
     # model_name = f"ldm_{encoder_geometry}Normal1.0_cifar_kl0.0001"
 
-    epoch = 299
     # autoencoderkl = torch.load(f'{model_name}_ldim8_autoencoderKL_{epoch}.pt',weights_only=False)
     # autoencoderkl = torch.load(f'{model_name}_ldim8_done_autoencoderKL.pt',weights_only=False)
     # autoencoderkl = torch.load(f'{model_name}_ldim4_autoencoderKL.pt',weights_only=False)
-    autoencoderkl = torch.load(f'ckpt/ldm_EucNormal_{dataset_name}_ldim{args.ldim}_autoencoderKL.pt',weights_only=False)
+    autoencoderkl = torch.load(f'./ckpt/{model_name}_ldim{args.ldim}_autoencoderKL.pt',weights_only=False)
     
 
     # autoencoderkl = torch.load(f'ldm_{encoder_geometry}Normal_cifar_autoencoderKL_499.pt',weights_only=False)
@@ -238,8 +253,8 @@ def main(args: argparse.Namespace) -> None:
     # +
     unet = DiffusionModelUNet(
         spatial_dims=2,
-        in_channels=args.ldim if args.if_euclidean else args.ldim*3,
-        out_channels=args.ldim if args.if_euclidean else args.ldim*3,
+        in_channels=args.ldim*2 if args.if_euclidean else args.ldim*3,
+        out_channels=args.ldim*2 if args.if_euclidean else args.ldim*3,
         num_res_blocks=2,
         
         # batch 64
@@ -253,15 +268,14 @@ def main(args: argparse.Namespace) -> None:
         # attention_levels=(False, True,True, True),
         # num_head_channels=(64,64,64,64),
         
-        num_channels=(128,256,512),
-        attention_levels=(False,True,True),
-        num_head_channels=(0,256,512),
+        num_channels=(128,256,512) if 'mnist' in dataset_name else (256,512,512,1024),
+        attention_levels=(False,True,True) if 'mnist' in dataset_name else (False,True,True,True),
+        num_head_channels=(0,256,512) if 'mnist' in dataset_name else (0,64,64,64),
         
         # num_channels=(256,512,512,1024),
         # attention_levels=(False,True,True,True),
         # num_head_channels=(0,64,64,64),
         
-        # num_class_embeds=10
     )
 
     # 0.2
@@ -289,7 +303,10 @@ def main(args: argparse.Namespace) -> None:
                     z = torch.concat([z_mu,torch.log(z_sigma)*2],dim=1)
                     # z = torch.concat([z_mu,z_sigma],dim=1)
                 else:
-                    z = autoencoderkl.encode_stage_2_inputs(check_data[0].to(device))
+                    # z = autoencoderkl.encode_stage_2_inputs(check_data[0].to(device))
+                    
+                    z_mu, z_sigma = autoencoderkl.encode(check_data[0].to(device))
+                    z = torch.concat([z_mu,torch.log(z_sigma)*2],dim=1)
                 
                 if idx==0:
                     temp_z = z
@@ -306,7 +323,7 @@ def main(args: argparse.Namespace) -> None:
 
     # # We define the inferer using the scale factor:
 
-    inferer = LatentDiffusionInferer(scheduler, scale_factor=scale_factor,geometry_type="Euc")
+    inferer = LatentDiffusionInferer(scheduler, scale_factor=scale_factor,geometry_type="Euc" if if_euclidean else "PGM")
 
     # # ### Train diffusion model
     # #
@@ -316,13 +333,12 @@ def main(args: argparse.Namespace) -> None:
     optimizer = torch.optim.AdamW(unet.parameters(), lr=2e-4)
 
     unet = unet.to(device)
-    n_epochs = 1000
-    val_interval = 100
+    val_interval = 1
     epoch_losses = []
     val_losses = []
     scaler = GradScaler()
     best_val = 100
-    for epoch in range(n_epochs):
+    for epoch in range(args.n_epochs):
         unet.train()
         autoencoderkl.eval()
         epoch_loss = 0
@@ -330,38 +346,40 @@ def main(args: argparse.Namespace) -> None:
         progress_bar.set_description(f"Epoch {epoch}")
         for step, batch in progress_bar:
             optimizer.zero_grad(set_to_none=True)
-            if dataset_name=='cifar':
-                images = batch[0].to(device)
-                class_labels = batch[1].to(device)
-                with autocast(enabled=True):
-                    z_mu, z_sigma = autoencoderkl.encode(images)
-                    z, _ = autoencoderkl.sampling(z_mu, z_sigma)
-                    noise = torch.randn_like(z).to(device)
-                    timesteps = torch.randint(0, inferer.scheduler.num_train_timesteps, (z.shape[0],), device=z.device).long()
-                    noise_pred = inferer(
-                        inputs=images, diffusion_model=unet, noise=noise, timesteps=timesteps, autoencoder_model=autoencoderkl,
-                        class_labels=class_labels
-                    )
-            elif dataset_name=='CUB':
+            if dataset_name=='CUB':
                 images = batch.to(device)
-                with autocast(enabled=True):
-                    # reparam
-                    # z_mu, z_sigma = autoencoderkl.encode(images)
-                    # z, _ = autoencoderkl.sampling(z_mu, z_sigma)
-                    
-                    # only mu
-                    # z, _ = autoencoderkl.encode(images)
-                    
-                    # PGM
-                    z_mu, z_sigma = autoencoderkl.encode(images.to(device))
-                    z = torch.concat([z_mu,z_sigma],dim=1)
-                    
-                    noise = torch.randn_like(z).to(device)
-                    timesteps = torch.randint(0, inferer.scheduler.num_train_timesteps, (z.shape[0],), device=z.device).long()
-                    noise_pred = inferer(
-                        inputs=images, diffusion_model=unet, noise=noise, timesteps=timesteps, autoencoder_model=autoencoderkl,
-                        # class_labels=class_labels
-                    )
+            else:
+                images = batch[0].to(device)
+                # class_labels = batch[1].to(device)
+                # with autocast(enabled=True):
+                #     z_mu, z_sigma = autoencoderkl.encode(images)
+                #     # z, _ = autoencoderkl.sampling(z_mu, z_sigma)
+                #     z = torch.concat([z_mu,z_sigma.log()*2],dim=1)
+                #     noise = torch.randn_like(z).to(device)
+                #     timesteps = torch.randint(0, inferer.scheduler.num_train_timesteps, (z.shape[0],), device=z.device).long()
+                #     noise_pred = inferer(
+                #         inputs=images, diffusion_model=unet, noise=noise, timesteps=timesteps, autoencoder_model=autoencoderkl,
+                #         # class_labels=class_labels
+                #     )
+                
+            with autocast(enabled=True):
+                # reparam
+                # z_mu, z_sigma = autoencoderkl.encode(images)
+                # z, _ = autoencoderkl.sampling(z_mu, z_sigma)
+                
+                # only mu
+                # z, _ = autoencoderkl.encode(images)
+                
+                # PGM
+                z_mu, z_sigma = autoencoderkl.encode(images)
+                z = torch.concat([z_mu,z_sigma.log()*2],dim=1)
+                
+                noise = torch.randn_like(z).to(device)
+                timesteps = torch.randint(0, inferer.scheduler.num_train_timesteps, (z.shape[0],), device=z.device).long()
+                noise_pred = inferer(
+                    inputs=images, diffusion_model=unet, noise=noise, timesteps=timesteps, autoencoder_model=autoencoderkl,
+                    # class_labels=class_labels
+                )
             
             loss = F.mse_loss(noise_pred.float(), noise.float())
 

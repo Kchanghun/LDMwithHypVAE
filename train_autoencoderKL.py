@@ -155,6 +155,7 @@ def main(args: argparse.Namespace) -> None:
     
     transform = transforms.Compose([
         transforms.ToTensor(), # 이미지를 텐서로 변환
+        transforms.Pad(padding=2 if 'mnist' in dataset_name else 0, fill=0, padding_mode="constant"),
         transforms.Normalize((0.5,), (0.5)) # (평균, 표준편차)로 정규화
     ])
 
