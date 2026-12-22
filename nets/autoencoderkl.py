@@ -923,11 +923,11 @@ def get_prior(latent_dim, c=-1.0, device='cpu',dataset_name='mnist'):
     # mnist 7
     # cifar 8
     # CUB 16
-    if dataset_name=='mnist':
+    if 'mnist' in dataset_name:
         width_height = 7
     elif dataset_name=='cifar':
         width_height = 8
-    elif dataset_name=='CUB':
+    else:
         width_height = 16
     
     mean = torch.zeros(

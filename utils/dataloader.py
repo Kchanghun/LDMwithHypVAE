@@ -110,14 +110,17 @@ def get_dataloader(root_dir='./data',dataset_name='mnist',batch_size=256):
             val_loader = DataLoader(val_ds, batch_size=64, shuffle=True, num_workers=4, persistent_workers=True)
             
         else:
-            
             if dataset_name=='mnist':
                 full_train_dataset = datasets.MNIST(root=f"{root_dir}/mnist", train=True, transform=transform, download=True)
                 test_data = datasets.MNIST(root=f"{root_dir}/mnist", train=False, transform=transform, download=True)
+            elif dataset_name=='fasion_mnist':
+                full_train_dataset = datasets.FashionMNIST(root=f"{root_dir}/fashion_mnist", train=True, transform=transform, download=True)
+                test_data = datasets.FashionMNIST(root=f"{root_dir}/fasion_mnist", train=False, transform=transform, download=True)
             elif dataset_name=='cifar':
                 full_train_dataset = datasets.CIFAR10(root=f"{root_dir}/cifar", train=True, transform=transform, download=True)
                 test_data = datasets.CIFAR10(root=f"{root_dir}/cifar", train=False, transform=transform, download=True)
-
+                
+                
             num_train = len(full_train_dataset)
             indices = torch.randperm(num_train, generator=torch.Generator().manual_seed(42)).tolist()
             split = int(0.9 * num_train)

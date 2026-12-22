@@ -205,9 +205,13 @@ def main(args: argparse.Namespace) -> None:
             if dataset_name=='mnist':
                 full_train_dataset = datasets.MNIST(root=f"{root_dir}/mnist", train=True, transform=transform, download=True)
                 test_data = datasets.MNIST(root=f"{root_dir}/mnist", train=False, transform=transform, download=True)
+            elif dataset_name=='fasion_mnist':
+                full_train_dataset = datasets.FashionMNIST(root=f"{root_dir}/fashion_mnist", train=True, transform=transform, download=True)
+                test_data = datasets.FashionMNIST(root=f"{root_dir}/fasion_mnist", train=False, transform=transform, download=True)
             elif dataset_name=='cifar':
                 full_train_dataset = datasets.CIFAR10(root=f"{root_dir}/cifar", train=True, transform=transform, download=True)
                 test_data = datasets.CIFAR10(root=f"{root_dir}/cifar", train=False, transform=transform, download=True)
+                
 
             num_train = len(full_train_dataset)
             indices = torch.randperm(num_train, generator=torch.Generator().manual_seed(42)).tolist()
@@ -288,12 +292,12 @@ def main(args: argparse.Namespace) -> None:
         progress_bar = tqdm(enumerate(train_loader), total=len(train_loader), ncols=110)
         progress_bar.set_description(f"Epoch {epoch}")
         for step, batch in progress_bar:
-            if dataset_name=='cifar' or dataset_name=='mnist':
-                images = batch[0].to(device)
+            if dataset_name=='mednist':
+                images = batch["image"].to(device)
             elif dataset_name=='CUB':
                 images = batch.to(device)
             else:
-                images = batch["image"].to(device)
+                images = batch[0].to(device)
             optimizer_g.zero_grad(set_to_none=True)
 
             with autocast(enabled=True):
