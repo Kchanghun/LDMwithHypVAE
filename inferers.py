@@ -114,12 +114,7 @@ class DiffusionInferer(Inferer):
             progress_bar = iter(scheduler.timesteps)
         intermediates = []
         for t in progress_bar:
-            # 1. predict noise model_output
-            diffusion_model = (
-                partial(diffusion_model, seg=seg)
-                if isinstance(diffusion_model, SPADEDiffusionModelUNet)
-                else diffusion_model
-            )
+            
             if mode == "concat":
                 model_input = torch.cat([image, conditioning], dim=1)
                 model_output = diffusion_model(
@@ -414,6 +409,7 @@ class LatentDiffusionInferer(DiffusionInferer):
         mode: str = "crossattn",
         verbose: bool = True,
         seg: torch.Tensor | None = None,
+        only_latents: bool=False,
     ) -> torch.Tensor | tuple[torch.Tensor, list[torch.Tensor]]:
         """
         Args:
@@ -449,7 +445,8 @@ class LatentDiffusionInferer(DiffusionInferer):
         else:
             latent = outputs
 
-        
+        if only_latents:
+            return latent
 
         decode = autoencoder_model.decode_stage_2_outputs
         
@@ -477,8 +474,7 @@ class LatentDiffusionInferer(DiffusionInferer):
             intermediates = []
             for latent_intermediate in latent_intermediates:
                 decode = autoencoder_model.decode_stage_2_outputs
-                if isinstance(autoencoder_model, SPADEAutoencoderKL):
-                    decode = partial(autoencoder_model.decode_stage_2_outputs, seg=seg)
+                
                 intermediates.append(decode(latent_intermediate / self.scale_factor))
             return image, intermediates
 
