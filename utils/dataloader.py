@@ -98,7 +98,7 @@ def get_dataloader(root_dir='./data',dataset_name='mnist',batch_size=256):
                 ]
             )
             train_ds = Dataset(data=train_datalist, transform=train_transforms)
-            train_loader = DataLoader(train_ds, batch_size=64, shuffle=True, num_workers=4, persistent_workers=True)
+            train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True, num_workers=4, persistent_workers=True)
             
             val_data = MedNISTDataset(root_dir=root_dir, section="validation", download=False, seed=0)
             val_datalist = [{"image": item["image"]} for item in val_data.data if item["class_name"] == "Hand"]
@@ -110,7 +110,7 @@ def get_dataloader(root_dir='./data',dataset_name='mnist',batch_size=256):
                 ]
             )
             val_ds = Dataset(data=val_datalist, transform=val_transforms)
-            val_loader = DataLoader(val_ds, batch_size=64, shuffle=True, num_workers=4, persistent_workers=True)
+            val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=True, num_workers=4, persistent_workers=True)
             
         else:
             if dataset_name=='mnist':
