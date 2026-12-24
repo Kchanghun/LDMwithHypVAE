@@ -85,3 +85,8 @@ python train_latentdiffusionmodels.py --device_num 0 --dataset_name CUB --n_epoc
 # Latent of Hyperbolic VAE
 python train_latentdiffusionmodels.py --device_num 0 --dataset_name CUB --n_epochs 50000 --batch_size 128 --if_euclidean False --c -1.5 --ldim 8
 ```
+
+# Reference
+[1] https://github.com/Project-MONAI/GenerativeModels/tree/main/tutorials/generative/2d_ldm
+
+[2] https://github.com/ml-postech/GM-VAE
